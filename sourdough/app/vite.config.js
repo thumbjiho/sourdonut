@@ -104,6 +104,8 @@ const base = defineConfig({
     { name: "sourdough-head", transformIndexHtml: (html) => html.replace("<!-- sourdough:head -->", head()).replace('lang="ko"', `lang="${catalog.lang ?? "ko"}"`) },
   ],
   publicDir: target === "chrome" && catalog.public ? at(catalog.public) : false,
+  // 내용 파일이 어느 문서에 들어가는지 알 수 있게 한다. 화면에만 쓰는 무거운 것(보고서 등)을 미리보기 문서에서 뺄 때 쓴다
+  define: { "import.meta.env.SOURDOUGH_DOCUMENT": JSON.stringify(target) },
   resolve: {
     alias: [
       // 프로젝트 폴더의 파일도 이 앱의 react 를 쓰게 한다

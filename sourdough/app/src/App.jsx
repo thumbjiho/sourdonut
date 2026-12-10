@@ -27,7 +27,36 @@ const Toc = ({ items }) => (
 );
 
 // 후보 표시: 점 하나. 시스템에 합칠지 정하기 전인 컴포넌트(umjo-ui 에서 옮겨 온 것, 새로 제안한 것)
-const Badge = () => <span className="c-badge" role="img" aria-label="후보" title="후보. 합칠지 정하기 전입니다" />;
+// 이 컴포넌트 페이지의 공유 링크를 복사한다. 아티팩트 안에서는 바깥 주소를 알 수 없어 SOURDOUGH_SHARE_URL 로 받는다.
+// 링크는 "#컴포넌트이름" 꼴(아티팩트가 넘겨 주는 해시)
+const shareUrlOf = (id) => (window.SOURDOUGH_SHARE_URL ?? window.location.href.split("#")[0]) + "#" + id;
+const copyText = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // 권한이 막힌 iframe 에서는 예전 방식으로
+    const area = Object.assign(document.createElement("textarea"), { value: text });
+    area.style.cssText = "position:fixed;opacity:0";
+    document.body.append(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+  }
+};
+function CopyLink({ id }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button type="button" className={"c-copylink" + (copied ? " is-done" : "")} aria-label={copied ? "복사했습니다" : "링크 복사"} title={copied ? "복사했습니다" : "링크 복사"}
+      onClick={() => copyText(shareUrlOf(id)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); })}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        {copied ? <path d="M5.5 12.5l4.2 4.2L18.5 8" /> : <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />}
+      </svg>
+    </button>
+  );
+}
+
+// 후보 표시. 지우자는 제안처럼 새것이 아닌 후보는 candidate.badge 로 글자를 바꾼다
+const Badge = ({ candidate }) => <span className="c-badge" title="후보. 정하기 전입니다">{candidate.badge ?? "NEW"}</span>;
 // 층: 공통(system/)과 로컬(local/<이름>/). 파일 위치로 정해지고 graph-data.json 의 tier 에 담긴다
 const TIERS = data.tiers;
 const tierOf = (key) => data.components[key]?.tier ?? "core";
@@ -238,10 +267,11 @@ function ComponentPage({ id }) {
   const spec = COMPONENTS[id];
   const info = data.components[id];
   const group = GROUPS.find((g) => g.keys.includes(id));
-  const [tab, setTabState] = useState(readTab);
+  // 후보는 제안 탭(합칠지 정할 점과 프로젝트 섹션)을 맨 앞에 두고 그 탭으로 연다
+  const [tab, setTabState] = useState(() => (spec.candidate ? "proposal" : readTab()));
   const setTab = (next) => {
     setTabState(next);
-    try { window.localStorage.setItem(TAB_KEY, next); } catch { /* 이번에만 */ }
+    if (next !== "proposal") try { window.localStorage.setItem(TAB_KEY, next); } catch { /* 이번에만 */ }
   };
   const defaults = Object.fromEntries(spec.controls.map((c) => [c.name, c.initial]));
   const play = usePlayground(spec);
@@ -267,18 +297,20 @@ function ComponentPage({ id }) {
   );
   const examples = spec.examples ?? [];
   const api = spec.api ?? [];
-  const toc = [spec.candidate && ["candidate", "합칠지 정할 점"], spec.code && ["usage", "사용법"], api.length > 0 && ["api", API_LABEL], examples.length > 0 && ["examples", "예시"], ["tokens", "쓰는 토큰"], origins.length > 0 && ["origin", "사용 현황"]].filter(Boolean);
+  // 프로젝트가 더하는 섹션(점검 보고서, 옮긴 값 표 등). 화면 문서에 그린다
+  const sections = spec.sections ?? [];
+  const toc = tab === "proposal" ? [spec.candidate.decide?.length > 0 && ["candidate", spec.candidate.title ?? "합칠지 정할 점"], ...sections.map((x) => [x.id, x.title])].filter(Boolean) : [spec.code && ["usage", "사용법"], api.length > 0 && ["api", API_LABEL], examples.length > 0 && ["examples", "예시"], ...(spec.candidate ? [] : sections.map((x) => [x.id, x.title])), ["tokens", "쓰는 토큰"], origins.length > 0 && ["origin", "사용 현황"]].filter(Boolean);
   return (
     <>
-      <article className="c-page is-component">
+      <article className={"c-page is-component" + (spec.wide && tab === "proposal" ? " is-wide" : "")}>
         <header className="c-head" ref={headRef}>
           <Crumbs items={[TIER_LABEL[tierOf(id)], group.title]} />
-          <h1>{spec.title}{spec.candidate && <Badge />}</h1>
+          <h1>{spec.title}{spec.candidate && <Badge candidate={spec.candidate} />}<CopyLink id={id} /></h1>
           <p className="c-meta">{meta}</p>
         </header>
         <div className={"c-sticky" + (compact ? " is-compact" : "")}>
           <div className="c-tabs" role="tablist">
-            {[["overview", "개요"], spec.render && ["props", "속성"]].filter(Boolean).map(([value, label]) => (
+            {[spec.candidate && ["proposal", "제안"], ["overview", "개요"], spec.render && ["props", "속성"]].filter(Boolean).map(([value, label]) => (
               <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? "is-on" : undefined} onClick={() => setTab(value)}>{label}</button>
             ))}
             <div className="c-sticky__sum" aria-hidden={!compact}>
@@ -289,16 +321,22 @@ function ComponentPage({ id }) {
         </div>
         {tab === "props" ? (
           <PlayStage id={id} spec={spec} play={play} />
+        ) : tab === "proposal" ? (
+          <>
+            {spec.candidate.decide?.length > 0 && (
+            <Section id="candidate" title={spec.candidate.title ?? "합칠지 정할 점"} note={spec.candidate.note ?? `${spec.candidate.from === "제안" ? "두 제품에는 아직 없지만 필요해질 것으로 보고 제안한 후보입니다." : spec.candidate.from + " 에서 옮겨 온 후보입니다."} 정하면 딱지를 떼거나(합치기) 시스템에서 지웁니다(빼기).`}>
+              <ul className="c-decide">
+                {spec.candidate.decide.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </Section>
+            )}
+            {sections.map((x) => (
+              <Section key={x.id} id={x.id} title={x.title} note={x.note}>{x.body}</Section>
+            ))}
+          </>
         ) : (
           <>
-            {(spec.showcase || spec.render) && <div className="c-stage"><PreviewFrame request={{ kind: "showcase", key: id }} /></div>}
-            {spec.candidate && (
-              <Section id="candidate" title="합칠지 정할 점" note={`${spec.candidate.from === "제안" ? "두 제품에는 아직 없지만 필요해질 것으로 보고 제안한 후보입니다." : spec.candidate.from + " 에서 옮겨 온 후보입니다."} 정하면 딱지를 떼거나(합치기) 시스템에서 지웁니다(빼기).`}>
-                <ul className="c-decide">
-                  {spec.candidate.decide.map((line) => <li key={line}>{line}</li>)}
-                </ul>
-              </Section>
-            )}
+            {(spec.showcase || spec.render) && <div className={"c-stage" + (spec.wide ? " is-wide" : "")}><PreviewFrame request={{ kind: "showcase", key: id }} /></div>}
             {spec.code && (
               <Section id="usage" title="사용법" note={spec.desc}>
                 <Code code={spec.code(defaults)} />
@@ -322,6 +360,9 @@ function ComponentPage({ id }) {
                 <PreviewFrame request={{ kind: "examples", key: id }} />
               </Section>
             )}
+            {!spec.candidate && sections.map((x) => (
+              <Section key={x.id} id={x.id} title={x.title} note={x.note}>{x.body}</Section>
+            ))}
             <Section id="tokens" title="쓰는 토큰">
               <div className="sd-chips c-tokens">
                 {tokens.map((name) => (
@@ -409,7 +450,15 @@ function Pager({ current }) {
 }
 
 const useRoute = () => {
-  const read = () => window.location.hash.replace(/^#\/?/, "") || "overview";
+  // 아티팩트는 주소의 해시를 "#이름" 꼴만 넘겨 준다. 그래서 "#confirmDialog" 처럼 슬래시 없는 컴포넌트 이름도 그 페이지로 연다(대소문자 무시)
+  const read = () => {
+    const raw = window.location.hash.replace(/^#\/?/, "");
+    if (raw && !raw.includes("/")) {
+      const key = Object.keys(COMPONENTS).find((k) => k.toLowerCase() === raw.toLowerCase());
+      if (key) return "components/" + key;
+    }
+    return raw || "overview";
+  };
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const on = () => { setRoute(read()); window.scrollTo(0, 0); };
@@ -496,7 +545,7 @@ export function App() {
                   <div key={group.title}>
                     <span className="c-nav__sub">{group.title}</span>
                     <div className="c-nav__list">
-                      {group.keys.map((key) => <NavLink key={key} to={"components/" + key} current={current}>{COMPONENTS[key].title}{COMPONENTS[key].candidate && <Badge />}</NavLink>)}
+                      {group.keys.map((key) => <NavLink key={key} to={"components/" + key} current={current}>{COMPONENTS[key].title}{COMPONENTS[key].candidate && <Badge candidate={COMPONENTS[key].candidate} />}</NavLink>)}
                     </div>
                   </div>
                 ))}

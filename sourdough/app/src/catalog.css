@@ -186,8 +186,8 @@ html { scroll-padding-top: 112px; scrollbar-gutter: stable; }
 @media (min-width: 1181px) {
   /* 컴포넌트 페이지는 개요·속성 탭 모두 사이드바와 오른쪽 바 사이를 다 쓴다 */
   .c-main .c-page.is-component { flex: 1 1 auto; margin: 0; }
-  /* 머리(제목·탭)와 속성 탭의 캔버스만 넓게. 개요 탭의 내용은 글 폭(810px)으로 가운데에 모은다 */
-  .c-page.is-component > :not(.c-head, .c-sticky, .c-pager, #preview) { width: 100%; max-width: 810px; margin-left: auto; margin-right: auto; }
+  /* 머리(제목·탭), 속성 탭의 캔버스, wide 인 개요 미리보기와 제안 탭만 넓게. 개요 탭의 내용은 글 폭(810px)으로 가운데에 모은다 */
+  .c-page.is-component:not(.is-wide) > :not(.c-head, .c-sticky, .c-pager, #preview, .c-stage.is-wide) { width: 100%; max-width: 810px; margin-left: auto; margin-right: auto; }
 }
 /* 캔버스: 안의 내용을 끌어서 옮기고 휠로 확대한다. 내용은 가운데에서 시작한다 */
 .c-stage.is-preview { padding: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
@@ -286,9 +286,15 @@ html { scroll-padding-top: 112px; scrollbar-gutter: stable; }
 @media (min-width: 1181px) { .c-main:has(.c-props, .c-toc) { justify-content: flex-end; } .c-main:has(.c-props, .c-toc) .c-page { margin: 0 auto; } }
 
 /* 후보 딱지: umjo-ui 에서 옮겨 와 합칠지 정하기 전인 컴포넌트 */
-.c-badge { display: inline-block; flex: none; width: 6px; height: 6px; margin-left: var(--sp-8); border-radius: 50%; background: var(--warn); vertical-align: middle; }
+.c-badge { flex: none; margin-left: var(--sp-8); font-size: var(--text-1); line-height: var(--leading-flat); font-weight: var(--weight-medium); color: var(--accent); }
 .c-nav__list a .c-badge { margin-left: auto; margin-right: var(--sp-4); }
-.c-head h1 .c-badge { width: 8px; height: 8px; margin-left: var(--sp-12); vertical-align: 0.35em; }
+.c-head h1 .c-badge { margin-left: var(--sp-12); font-size: var(--text-3); vertical-align: 0.5em; }
+/* 제목 옆 링크 복사: 제목에 올리거나 키보드로 닿을 때만 보인다 */
+.c-copylink { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-left: var(--sp-8); padding: 0; border: 0; border-radius: var(--r-m); background: none; color: var(--fg-faint); vertical-align: middle; cursor: pointer; opacity: 0; transition: opacity var(--dur-3) var(--ease-out), color var(--dur-3) var(--ease-out); }
+.c-copylink svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.c-head h1:hover .c-copylink, .c-copylink:focus-visible, .c-copylink.is-done { opacity: 1; }
+.c-copylink:hover { color: var(--fg); background: var(--fill-faint); }
+.c-copylink.is-done { color: var(--accent); }
 .c-decide { display: flex; flex-direction: column; gap: var(--sp-6); margin: 0; padding: var(--sp-16) var(--sp-16) var(--sp-16) var(--sp-32); border-radius: var(--r-m); background: var(--fill); font-size: var(--text-3); line-height: var(--leading-body); color: var(--fg-dim); }
 
 /* 미리보기 문서(iframe). 높이는 미리보기가 알려 준 내용 높이 */
